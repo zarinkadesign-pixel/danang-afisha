@@ -16,6 +16,11 @@ const img = (u, w = 800) => u ? `${u}${u.includes('?') ? '&' : '?'}auto=format&f
 const ev = s => EV.find(e => e.slug === s);
 const favs = () => ls('fav', []), tickets = () => ls('tickets', []), prefs = () => ls('prefs', {}), profile = () => ls('profile', {});
 const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2400); };
+let TAKEN = {};
+const left = e => e.capacity ? Math.max(0, e.capacity - (TAKEN[e.slug] || 0)) : null;
+const seatsTag = e => { const n = left(e); return n === null ? '' : n === 0 ? '<span class="tag">Мест нет</span>' : n <= 10 ? `<span class="tag hot">Осталось ${n} мест</span>` : ''; };
+const FAQ = window.FAQ || [];
+const faqBlock = () => `<section class="pad" style="display:grid;gap:8px" id="faq">${rule('Частые вопросы', 'FAQ')}${FAQ.map(([q, x]) => `<details><summary>${q}</summary><p class="small mut" style="margin-top:8px">${x}</p></details>`).join('')}</section>`;
 let BOT = C.BOT_USERNAME; fetch('/api/config').then(r => r.ok ? r.json() : {}).then(j => { if (j.botUsername) BOT = j.botUsername; }).catch(() => {});
 const ic = {
   search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>', map: '<svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
@@ -26,9 +31,9 @@ const rule = (...a) => `<div class="rule">${a.map(x => `<span>${x}</span>`).join
 const heart = e => { const f = favs().includes(e.slug); return `<button class="heart ${f ? 'on' : ''}" data-fav="${e.slug}" aria-label="В избранное">${f ? '♥' : '♡'}</button>`; };
 const split = t => { const w = t.split(' '); const k = Math.ceil(w.length / 2); return `${esc(w.slice(0, k).join(' '))} <b>${esc(w.slice(k).join(' '))}</b>`; };
 const ecard = e => `<div style="position:relative"><a class="ecard photo" href="/event/${e.slug}"><img class="bg" src="${img(e.image_url, 700)}" alt="${esc(e.title)}" loading="lazy">
-  <div class="tagrow"><span class="tag">${CATS[e.category] || e.category}</span>${dayDiff(e) === 0 ? '<span class="tag og">● сегодня</span>' : ''}</div>
+  <div class="tagrow"><span class="tag">${CATS[e.category] || e.category}</span>${dayDiff(e) === 0 ? '<span class="tag og">● сегодня</span>' : ''}${seatsTag(e)}</div>
   <span class="lbl" style="color:rgba(255,255,255,.75)">${dLabel(e)} · ${tOf(e)}</span><h3>${split(e.title)}</h3>
-  <div class="meta"><span class="small">${esc(e.venue)} · <b>${money(e)}</b></span><span class="arr">↗</span></div></a>${heart(e)}</div>`;
+  <div class="meta"><span class="small">${esc(e.venue)} · <b>${money(e)}</b>${left(e) !== null ? ` · мест: ${left(e)}` : ''}</span><span class="arr">↗</span></div></a>${heart(e)}</div>`;
 const li = e => `<a class="li" href="/event/${e.slug}"><img src="${img(e.image_url, 160)}" alt="" loading="lazy"><div><b>${esc(e.title)}</b><span>${dLabel(e)}, ${tOf(e)} · ${money(e)}</span></div><span class="go">↗</span></a>`;
 const upcoming = () => EV.filter(e => dayDiff(e) >= 0);
 function filt(list, { when, cat, price, q, part, from, to } = {}) {
@@ -69,6 +74,8 @@ V.home = () => {
   return `<section class="hero photo"><img class="bg" src="${img(C.HERO_IMG, 1400)}" alt="" fetchpriority="high"><span class="pager lbl" style="color:#fff">${pad(Math.min(4, up.length))}/${pad(up.length)}</span>
     <div style="position:absolute;top:14px;right:14px;display:flex;gap:8px"><a class="ib" href="/search" aria-label="Поиск">${ic.search}</a><a class="ib" href="/map" aria-label="Карта">${ic.map}</a></div>
     <span class="lbl" style="color:rgba(255,255,255,.75)">Дананг · Вьетнам · ${new Date().getFullYear()}</span><h1 class="h" style="margin-top:12px">Куда<br><b>сходить</b></h1>
+    <p class="serif" style="max-width:420px;margin-top:16px;color:#fff">Найди, куда сходить в Дананге сегодня — за 1 минуту, без чатов и поиска по группам.</p>
+    <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center"><a class="btn" href="/afisha">Найти событие ↗</a><a class="btn o" href="/map">На карте</a></div>
     <a class="down" href="#popular" aria-label="Вниз">↓</a></section>
   <div class="statement"><b>Лучшие события Дананга — в одной афише.</b><p class="serif">Встречи, которые меняют <i>маршрут</i> вашего вечера: от рассвета на Сон Тра до джаза в Ан Тхыонге.</p><a class="oval" href="/afisha" style="justify-self:start">Смотреть афишу</a></div>
   <div class="pad"><a class="bar" href="/search"><span class="ib">${ic.plus}</span><input placeholder="Найти событие, место, тему…" readonly style="pointer-events:none"><span class="arr">↗</span></a></div>
@@ -84,9 +91,11 @@ V.home = () => {
   <div class="cards">${list.slice(0, 6).map(ecard).join('') || '<div class="card empty"><p class="serif">Ничего не нашлось</p></div>'}</div></div>
   <a class="photo card banner" href="/welcome?step=2" style="margin:0 14px;min-height:220px;display:flex;flex-direction:column;justify-content:flex-end;border-radius:28px;padding:18px"><img class="bg" src="${img(C.FLOWER_IMG, 900)}" alt="" loading="lazy">
     <div class="glass" style="display:flex;gap:12px;align-items:center"><span class="circles"><i></i><i></i><i></i></span><div style="flex:1"><span class="lbl" style="color:#fff">01 · Подборка</span><b style="display:block;font-weight:600">Найдите события по интересам</b></div><span class="arr ln">↗</span></div></a>
+  ${faqBlock()}
+  <a class="card red" href="/organizers" style="margin:0 14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><span class="lbl" style="color:#fff">Для организаторов</span><b style="display:block;font-size:20px;font-weight:300">Разместите событие <b style="font-weight:800">бесплатно</b></b></div><span class="arr ln">↗</span></a>
   ${foot()}`;
 };
-const foot = () => `<div class="wordmark" aria-hidden="true">AMAI</div><div class="foot">${window.DEMO ? '<span><b class="og">Демо-события</b> — примеры, не реальные мероприятия.</span>' : ''}<span>© Amai media · AMAI EVENTS · Дананг · <a href="/profile">Поддержка</a> · Фото: Unsplash</span></div>`;
+const foot = () => `<div class="wordmark" aria-hidden="true">AMAI</div><div class="foot">${window.DEMO ? '<span><b class="og">Демо-события</b> — примеры, не реальные мероприятия.</span>' : ''}<span>© Amai media · AMAI EVENTS · Дананг · <a href="/organizers">Организаторам</a> · <a href="/profile">Поддержка</a> · Фото: Unsplash</span></div>`;
 /* 6 search */
 V.search = q => { const s = q.get('q') || '', r = s ? filt(upcoming(), { q: s }) : [];
   return `${top('/', 'Поиск')}<form class="pad" id="sf"><div class="bar"><span class="ib">${ic.search}</span><input name="q" value="${esc(s)}" placeholder="Событие, место, категория" autofocus><button class="arr" style="border:0;cursor:pointer">↗</button></div></form>
@@ -103,11 +112,12 @@ V.event = s => { const e = ev(s); if (!e) return V.nf();
   return `<section class="evh photo"><img class="bg" src="${img(e.image_url, 1200)}" alt="${esc(e.title)}" fetchpriority="high">
     <div style="position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between"><a class="ib" href="/afisha">${ic.back}</a>${heart(e).replace('class="heart', 'style="position:static" class="heart')}</div>
     <div class="glass" style="display:grid;gap:8px"><div style="display:flex;gap:10px;align-items:center"><span class="circles"><i></i><i></i><i></i></span><span class="lbl" style="color:#fff">${CATS[e.category] || ''} · ${esc(e.organizer)}</span></div><h1 class="h">${split(e.title)}</h1></div></section>
-  <div class="facts"><div class="fact"><span class="lbl">Когда</span>${dLabel(e)}, ${tOf(e)}</div><div class="fact"><span class="lbl">Цена</span><span class="og">${money(e)}</span></div><div class="fact" style="grid-column:1/-1"><span class="lbl">Где</span>${esc(e.venue)}<br><span class="small mut">${esc(e.address)}</span></div></div>
+  <div class="facts"><div class="fact"><span class="lbl">Когда</span>${dLabel(e)}, ${tOf(e)}</div><div class="fact"><span class="lbl">Цена</span><span class="og">${money(e)}</span></div>${left(e) !== null ? `<div class="fact" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center"><span><span class="lbl">Свободных мест</span>${left(e)} из ${e.capacity}</span>${seatsTag(e)}</div>` : ''}<div class="fact" style="grid-column:1/-1"><span class="lbl">Где</span>${esc(e.venue)}<br><span class="small mut">${esc(e.address)}</span></div></div>
   <div class="tabs"><button class="on" data-tab="d">Описание</button><button data-tab="r">Отзывы</button><button data-tab="m">Геолокация</button></div>
   <div class="tabc" id="tab-d"><p class="serif" style="font-size:22px">${esc(e.description)}</p>${(e.program || []).length ? `<span class="lbl">Программа</span><ul class="prog">${e.program.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${(e.speakers || []).length ? `<div class="chips wrap">${e.speakers.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}${e.demo ? '<p class="small mut">Демо-событие.</p>' : ''}</div>
   <div class="tabc" id="tab-r" hidden><div class="card"><div class="num o">—</div><p class="serif">Отзывы появятся после события. Будьте первым, кто поделится впечатлением.</p></div></div>
   <div class="tabc" id="tab-m" hidden><div class="minimap" id="mini"></div><a class="btn o block" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.lat ? e.lat + ',' + e.lng : e.venue + ' Da Nang')}">Открыть в Google Maps ↗</a></div>
+  ${faqBlock()}
   <div class="cta">${e.registration && e.registration !== 'internal' ? `<a class="btn block" href="${esc(e.registration)}" target="_blank" rel="noopener">Регистрация на сайте организатора ↗</a>` : `<a class="btn block" href="/event/${e.slug}/${e.seating ? 'seats' : 'register'}">${e.seating ? 'Выбрать места' : 'Зарегистрироваться'} · ${money(e)}</a>`}</div>`; };
 /* 11 seats */
 const ROWS = 'ABCDEF', COLS = 10;
@@ -162,9 +172,22 @@ V.myevents = q => { const st = q.get('s') || 'review', d = ls('orgDrafts', []).m
   const t = (v, n) => `<a class="chip ${st === v ? 'on' : ''}" href="/profile/events?s=${v}">${n} · ${d.filter(x => x.status === v).length}</a>`;
   return `${top('/profile', 'Организатор')}<div class="pad"><h1 class="h" style="font-size:38px">Мои <b>события</b></h1></div><div class="chips">${t('review', 'На модерации')}${t('live', 'Опубликованы')}${t('past', 'Прошедшие')}</div>
   <div class="list">${l.map(x => `<div class="li"><div><b>${esc(x.title)}</b><span>${esc(x.when || '')} · ${esc(x.place || '')}</span></div><span class="tag" style="margin-left:auto">${st === 'review' ? 'модерация' : st}</span></div>`).join('') || '<div class="card empty"><p class="serif">Здесь пока пусто</p></div>'}</div>
+  <a class="card teal" href="/organizers" style="margin:0 14px;display:flex;justify-content:space-between;align-items:center"><span><span class="lbl">Для организаторов</span><b style="display:block">Как это работает и что вы получите</b></span><span class="arr ln">↗</span></a>
   <div class="pad"><a class="btn block" href="/profile/events/new">${ic.plus.replace('<svg', '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"')} Добавить событие</a></div>`; };
 V.newevent = () => { const f = (k, t, ph = '') => `<label class="field"><span>${t}</span><input name="${k}" placeholder="${ph}"></label>`;
   return `${top('/profile/events', 'Новое событие')}<div class="pad"><h1 class="h" style="font-size:38px">Добавить <b>событие</b></h1></div><form class="form" id="org">${f('title', 'Название')}<label class="field"><span>Категория</span><select name="cat">${Object.values(CATS).map(v => `<option>${v}</option>`).join('')}</select></label>${f('when', 'Дата и время', '20 декабря, 19:00')}${f('place', 'Место в Дананге')}${f('price', 'Цена, ₫', '0 — бесплатно')}<label class="field"><span>Описание</span><textarea name="desc" rows="4"></textarea></label>${f('contact', 'Ваш Telegram / WhatsApp')}<p class="err" id="err"></p><button class="btn block">Отправить на модерацию</button><p class="small mut">Заявка уйдёт в Telegram команде AMAI EVENTS.</p></form>`; };
+V.organizers = () => { const role = (t, d, i) => `<div class="card ${i % 3 === 1 ? 'teal' : ''}" style="min-height:120px"><span class="lbl">${pad(i + 1)}</span><b style="display:block;font-size:17px;margin-top:6px">${t}</b><p class="small mut">${d}</p></div>`;
+  const get = (n, t, d) => `<div class="card"><div class="num o" style="font-size:42px">${n}</div><b>${t}</b><p class="small mut">${d}</p></div>`;
+  const f = (k, t, ph = '') => `<label class="field"><span>${t}</span><input name="${k}" placeholder="${ph}" ${['name', 'contact', 'event'].includes(k) ? 'required' : ''}></label>`;
+  return `${top('/', 'Организаторам')}<section class="card" style="margin:0 14px;min-height:300px;display:flex;flex-direction:column;justify-content:flex-end"><span class="aura" style="width:380px;height:380px;right:-140px;top:-160px"></span><span class="aura w" style="width:200px;height:200px;left:-80px;bottom:-90px;opacity:.35"></span>
+    <span class="lbl">Для организаторов · Дананг</span><h1 class="h" style="font-size:42px;margin-top:8px">Соберите гостей <b>без чатов и таблиц</b></h1><p class="serif" style="margin-top:10px">Разместите событие бесплатно — регистрация, напоминания в Telegram и страница, которую находят в поиске и в ответах ИИ.</p><a class="btn" href="#lead" style="margin-top:16px;align-self:flex-start">Добавить событие ↗</a></section>
+  ${rule('Для кого', 'Роли', '06')}<div class="bento">${[['Нетворкинг-клубы', 'встречи, бизнес-завтраки, игры на знакомство'], ['Мастера мастер-классов', 'кофе, роспись, кулинария, рукоделие'], ['Кафе и бары', 'живая музыка, дегустации, тематические вечера'], ['Спикеры', 'лекции, разборы, круглые столы'], ['Ретриты', 'йога, практики, выезды на природу'], ['Вечеринки', 'DJ-сеты, rooftop, тематические party']].map(([t, d], i) => role(t, d, i)).join('')}</div>
+  ${rule('Что вы получите', '04')}<div class="bento">${get('01', 'Бесплатная регистрация', 'форма, QR-билет, список гостей')}${get('02', 'Напоминания в Telegram', 'бот напомнит гостям накануне и в день события')}${get('03', 'Страница в поиске и GPT', 'разметка schema.org, sitemap и llms.txt')}${get('04', 'Статистика', 'регистрации по событию [УТОЧНИТЬ формат отчёта]')}</div>
+  ${rule('Кейсы', 'скоро')}<div class="bento"><div class="card s2"><span class="lbl">Кейс 01</span><p class="serif">[УТОЧНИТЬ] — здесь появится реальный кейс организатора: событие, сколько регистраций, что сработало.</p></div><div class="card s2 teal"><span class="lbl">Кейс 02</span><p class="serif">[УТОЧНИТЬ] — второй кейс после первых событий на платформе.</p></div></div>
+  ${rule('Как это работает', '3 шага')}<div class="list">${['Оставьте заявку — это 1 минута', 'Мы проверим и оформим страницу события', 'Принимайте регистрации и напоминайте гостям через бота'].map((s, i) => `<div class="li"><div class="num o" style="font-size:34px;padding:0 8px">${i + 1}</div><div><b>${s}</b></div></div>`).join('')}</div>
+  <section class="pad" style="display:grid;gap:8px">${rule('FAQ организатора')}${[['Это бесплатно?', 'Да, размещение и регистрация гостей бесплатны.'], ['Можно ли принимать оплату?', 'Пока оплата проходит у вас напрямую; на сайте указываем цену и способ оплаты.'], ['Что если событие не на русском?', 'Подходят события на любом языке — укажите язык в описании.'], ['Как быстро опубликуют?', '[УТОЧНИТЬ] — обычно после проверки заявки командой.']].map(([q, x]) => `<details><summary>${q}</summary><p class="small mut" style="margin-top:8px">${x}</p></details>`).join('')}</section>
+  <form class="form card" id="lead" style="margin:0 14px;padding:18px"><span class="aura" style="width:240px;height:240px;right:-90px;bottom:-110px;opacity:.6"></span><h2 class="h" style="font-size:30px">Добавить <b>событие</b></h2>${f('name', 'Ваше имя')}${f('contact', 'Контакт / Telegram', '@username')}${f('event', 'Событие', 'Название и формат')}${f('date', 'Дата', '20 декабря, 19:00')}${f('city', 'Город', 'Дананг')}<p class="err" id="err"></p><button class="btn block" id="lgo">Отправить заявку</button></form>
+  ${foot()}`; };
 V.nf = (m = 'Страница не найдена') => `${top('/')}<div class="card empty" style="margin:0 14px"><div class="num o">404</div><p class="serif">${esc(m)}</p><a class="btn w" href="/">На главную</a></div>`;
 
 /* router */
@@ -179,7 +202,7 @@ function resolve(path, q) { const p = path.split('/').filter(Boolean);
   if (a === 'profile' && b === 'account') return ['profile', V.account];
   if (a === 'profile' && b === 'events' && c === 'new') return ['profile', V.newevent];
   if (a === 'profile' && b === 'events') return ['profile', () => V.myevents(q)];
-  const map = { welcome: () => V.welcome(q), search: () => V.search(q), map: V.map, afisha: V.afisha, categories: V.categories, tickets: V.tickets, favorites: V.favorites, profile: V.profile };
+  const map = { organizers: V.organizers, welcome: () => V.welcome(q), search: () => V.search(q), map: V.map, afisha: V.afisha, categories: V.categories, tickets: V.tickets, favorites: V.favorites, profile: V.profile };
   return map[a] ? [a, map[a]] : ['', () => V.nf()]; }
 function render() {
   const q = new URLSearchParams(location.search), [tab, fn] = resolve(location.pathname, q);
@@ -238,6 +261,11 @@ function after(tab, p, q) {
   if (tab === 'tickets' && p[0] === 'ticket') { const t = tickets().find(x => x.code === p[1]), e = t && ev(t.eventId);
     const draw = () => { if (t && window.qrcode && $('#qr')) { const qr = qrcode(0, 'M'); qr.addData(`AMAI|${t.code}|${t.eventId}`); qr.make(); $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } };
     window.qrcode ? draw() : setTimeout(draw, 600); $('#ics')?.addEventListener('click', () => ics(e, t)); }
+  if (tab === 'organizers') $('#lead').onsubmit = async x => { x.preventDefault(); const d = Object.fromEntries(new FormData(x.target));
+    if (!d.name.trim() || !d.contact.trim() || !d.event.trim()) { $('#err').textContent = 'Укажите имя, контакт и событие'; return; }
+    $('#lgo').disabled = true; save('orgDrafts', [...ls('orgDrafts', []), { title: d.event, when: d.date, place: d.city, contact: d.contact, status: 'review', ts: Date.now() }]);
+    try { const r = await fetch('/api/lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }); if (!r.ok) throw 0; toast('Заявка отправлена ✓'); go('/profile/events'); }
+    catch { $('#lgo').disabled = false; const to = C.TG_HANDLE && !/YOUR_/.test(C.TG_HANDLE) ? C.TG_HANDLE : BOT; window.open(`https://t.me/${to}?text=${encodeURIComponent(`Заявка организатора\nИмя: ${d.name}\nКонтакт: ${d.contact}\nСобытие: ${d.event}\nДата: ${d.date}\nГород: ${d.city}`)}`, '_blank'); toast('Сервер недоступен — откроется Telegram'); } };
   if (tab === 'profile' && $('#acc')) $('#acc').onsubmit = x => { x.preventDefault(); save('profile', { ...profile(), ...Object.fromEntries(new FormData(x.target)) }); toast('Сохранено'); };
   if (tab === 'profile' && $('#org')) $('#org').onsubmit = x => { x.preventDefault(); const d = Object.fromEntries(new FormData(x.target));
     if (!d.title.trim() || !d.contact.trim()) { $('#err').textContent = 'Укажите название и контакты'; return; }
@@ -248,4 +276,5 @@ function ics(e, t) { const f = s => s.replace(/[-:]/g, '').slice(0, 15), s = e.s
   const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AMAI EVENTS//RU', 'BEGIN:VEVENT', `UID:${t.code}@event.amaimedia.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;TZID=Asia/Ho_Chi_Minh:${f(s)}`, `DTEND;TZID=Asia/Ho_Chi_Minh:${f(en)}`, `SUMMARY:${e.title}`, `LOCATION:${e.venue}\\, ${e.address}`, `URL:${location.origin}/event/${e.slug}`, `DESCRIPTION:Билет ${t.code}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = `${e.slug}.ics`; a.click(); }
 render();
+fetch('/api/seats').then(r => r.ok ? r.json() : {}).then(j => { TAKEN = j || {}; if (Object.keys(TAKEN).length && ['home', 'event', 'categories'].includes(resolve(location.pathname, new URLSearchParams(location.search))[0]) && !/register|seats/.test(location.pathname)) render(); }).catch(() => {});
 })();
