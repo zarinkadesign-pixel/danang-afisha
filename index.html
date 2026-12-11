@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Афиша Дананга — события и регистрация</title>
+<meta name="description" content="Афиша событий Дананга: нетворкинг, вечеринки, мастер-классы, йога, музыка. Регистрация и электронный билет. Демо-версия.">
+<meta name="theme-color" content="#4a0b1e">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%235b1cf5'/><text x='32' y='46' font-size='40' text-anchor='middle' fill='%23d8f25a' font-family='serif'>А</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500;1,700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#/">Афиша<i>.</i>Дананг</a>
+  <nav class="nav">
+    <a href="#/afisha" data-r="afisha">Афиша</a>
+    <a href="#/favorites" data-r="favorites">Избранное</a>
+    <a href="#/tickets" data-r="tickets">Мои билеты</a>
+    <a href="#/organizers" data-r="organizers">Организаторам</a>
+    <a href="#/about" data-r="about">О проекте</a>
+  </nav>
+</header>
+<main id="app"></main>
+<footer class="foot">
+  <div class="foot-in">
+    <b>Афиша<i>.</i>Дананг</b>
+    <p><span class="tag">Демо-события</span> Все события на сайте — вымышленные примеры для демонстрации. Реальные мероприятия появятся после подключения организаторов.</p>
+    <p class="small">Регистрации хранятся только в вашем браузере (localStorage).</p>
+  </div>
+</footer>
+<nav class="tabbar">
+  <a href="#/" data-r="home"><span>⌂</span>Главная</a>
+  <a href="#/afisha" data-r="afisha"><span>✦</span>Афиша</a>
+  <a href="#/favorites" data-r="favorites"><span>♥</span>Избранное</a>
+  <a href="#/tickets" data-r="tickets"><span>▤</span>Билеты</a>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="events.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
