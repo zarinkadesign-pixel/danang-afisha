@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<meta name="description:en" content="{{DESC_EN}}">
+<link rel="canonical" href="{{CANON}}">
+<link rel="alternate" hreflang="ru" href="{{CANON}}"><link rel="alternate" hreflang="x-default" href="{{CANON}}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="AMAI EVENTS"><meta property="og:locale" content="ru_RU"><meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="{{TITLE}}"><meta property="og:description" content="{{DESC}}"><meta property="og:url" content="{{CANON}}"><meta property="og:image" content="{{OG_IMAGE}}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{{TITLE}}"><meta name="twitter:description" content="{{DESC_EN}}"><meta name="twitter:image" content="{{OG_IMAGE}}">
+<meta name="theme-color" content="#0d0d0d">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%230d0d0d'/><path d='M32 6v52M6 32h52' stroke='%23ff6a1a' stroke-width='3'/><path d='M32 14 36 28 50 32 36 36 32 50 28 36 14 32 28 28Z' fill='%23ff6a1a'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="preconnect" href="https://images.unsplash.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;600;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+{{JSONLD}}
+</head>
+<body>
+<div class="shell"><main id="app">{{CONTENT}}</main></div>
+<nav class="tabbar" aria-label="Навигация">
+  <a href="/" data-t="home"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9H15v-6H9v6H3z"/></svg><span>Главная</span></a>
+  <a href="/categories" data-t="categories"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg><span>Категории</span></a>
+  <a href="/tickets" data-t="tickets"><svg viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/></svg><span>Билеты</span></a>
+  <a href="/favorites" data-t="favorites"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg><span>Избранное</span></a>
+  <a href="/profile" data-t="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6"/></svg><span>Профиль</span></a>
+</nav>
+<script src="/config.js"></script>
+<script src="/data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+<script src="/app.js" defer></script>
+</body>
+</html>

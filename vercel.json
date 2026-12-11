@@ -1,4 +1,50 @@
 {
-  "functions": { "api/**/*.js": { "includeFiles": "events.js" } },
-  "crons": [{ "path": "/api/cron/reminders", "schedule": "0 2 * * *" }]
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "site",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "functions": {
+    "api/**/*.js": {
+      "includeFiles": "events.js"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/reminders",
+      "schedule": "0 2 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/event/:slug/:sub",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ticket/:code",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/profile/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/event/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/category/:slug",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)\\.(js|css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
+    }
+  ]
 }

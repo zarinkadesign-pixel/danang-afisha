@@ -20,3 +20,8 @@
 - Дизайн: «Dormy»-раскладка (чёрный фон, тёмно-серые карточки 32px, круглые виджеты, недельный календарь, плавающий док) в цветах «Save the Date» — бордо, слоновая кость, роза, олива; фото Unsplash.
 - Регистрация через `/api/register` (Upstash Redis), билет с QR + кнопка «Получать напоминания в Telegram» (`t.me/<бот>?start=<код>`).
 - Бот: анонсы, `/events`, `/my`, `/stop`, админ-уведомления, напоминания по Vercel Cron. Подробности — README.md.
+
+## v3 (ветка v3, превью)
+18 экранов: 1–4 онбординг (/welcome?step=1..4), 5 главная (/), 6 поиск (/search), 7 карта (/map, Leaflet+OSM), 8 список по датам (/afisha), 9 событие (/event/<slug>), 10 регистрация (/event/<slug>/register), 11 выбор мест (/event/<slug>/seats), 12 «Вы записаны!» (/ticket/<код>), 13 категории (/categories, /category/<slug>), 14 билеты (/tickets), 15 избранное (/favorites), 16 профиль (/profile), 17 аккаунт (/profile/account), 18 мои события (/profile/events, /profile/events/new).
+Сборка: `node build.mjs` → `site/` (пререндер событий/категорий, sitemap.xml, robots.txt, llms.txt, llms-full.txt). Реальные события: положить `data/real-events.json` (схема research-джобы) — сборка возьмёт их вместо демо.
+Дизайн: тёмный бенто, огненный оранжево-красный градиент, стекло, Inter Tight 300/800 + Cormorant Garamond.
