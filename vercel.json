@@ -17,23 +17,23 @@
   "rewrites": [
     {
       "source": "/event/:slug/:sub",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/ticket/:code",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/profile/:path*",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/event/:slug",
-      "destination": "/index.html"
+      "destination": "/"
     },
     {
       "source": "/category/:slug",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ],
   "headers": [
