@@ -1,4 +1,4 @@
-import { hasStore, getReg, saveReg, chatRegs, subscribe, unsubscribe, r, adminChat } from '../lib/store.js';
+import { hasStore, getReg, saveReg, chatRegs, subscribe, unsubscribe, setAdminChat, adminChat } from '../lib/store.js';
 import { upcoming, ev, dLabel, money, SITE, CATS } from '../lib/events.js'; import { send, h } from '../lib/tg.js'; import { announce } from '../lib/announce.js';
 const btn = e => [{ text: `Зарегистрироваться · ${e.title.slice(0, 28)}`, url: `${SITE}/#/event/${e.id}` }];
 export default async function handler(req, res) {
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
       await send(chat, l.length ? '<b>Мои регистрации</b>\n\n' + l.map(g => { const e = ev(g.eventId); return `• <b>${h(e?.title)}</b> — ${e ? dLabel(e) : ''}\n  Билет <code>${g.id}</code> · мест: ${g.seats}`; }).join('\n') : 'Пока нет регистраций. Выберите событие: /events');
     } else if (cmd === '/stop') { await unsubscribe(chat); await send(chat, 'Вы отписаны от анонсов. Напоминания по билетам останутся. Вернуться — /start');
     } else if (cmd === '/admin') {
-      if (process.env.ADMIN_SECRET && arg === process.env.ADMIN_SECRET) { await r('SET', 'admin_chat', String(chat)); await send(chat, '👑 Этот чат назначен админским: сюда будут приходить новые регистрации.\n/announce &lt;eventId&gt; — разослать анонс'); }
+      if (process.env.ADMIN_SECRET && arg === process.env.ADMIN_SECRET) { await setAdminChat(chat); await send(chat, '👑 Этот чат назначен админским: сюда будут приходить новые регистрации.\n/announce &lt;eventId&gt; — разослать анонс'); }
       else await send(chat, 'Неверный код.');
     } else if (cmd === '/announce') {
       if (String(await adminChat()) !== String(chat)) await send(chat, 'Команда только для админа.');
