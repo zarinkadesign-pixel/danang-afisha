@@ -1,226 +1,177 @@
 (() => {
-const $ = (s, r = document) => r.querySelector(s);
-const app = $('#app');
-const C = window.CONFIG, EV = window.EVENTS, CATS = window.CATS;
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const app = $('#app'), C = window.CONFIG, EV = window.EVENTS, CATS = window.CATS;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-const pad = n => String(n).padStart(2, '0');
-const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pad = n => String(n).padStart(2, '0'), iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-const WD = ['вс','пн','вт','ср','чт','пт','сб','вс'];
-const dateOf = e => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() + e.day); return d; };
+const WD = ['вс','пн','вт','ср','чт','пт','сб'];
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const dateOf = e => { const d = today(); d.setDate(d.getDate() + e.day); return d; };
+const startOf = e => { const d = dateOf(e), [h, m] = e.time.split(':'); d.setHours(+h, +m); return d; };
 const dLabel = e => { const d = dateOf(e); return `${d.getDate()} ${MON[d.getMonth()]}, ${WD[d.getDay()]}`; };
-const money = p => p ? p.toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ₫' : 'Бесплатно';
+const money = p => p ? p.toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ₫' : 'Free entry';
 const ev = id => EV.find(e => e.id === id);
-const favs = () => ls('fav', []);
-const tickets = () => ls('tickets', []);
-const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2200); };
-const tg = text => `https://t.me/${C.TG_HANDLE}?text=${encodeURIComponent(text)}`;
+const img = (e, w = 900) => `${e.img}?auto=format&fit=crop&w=${w}&q=70`;
+const favs = () => ls('fav', []), tickets = () => ls('tickets', []);
+const sorted = () => [...EV].filter(e => e.day >= 0).sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
+const toast = m => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 2400); };
+let BOT = C.BOT_USERNAME; fetch('api/config').then(r => r.ok ? r.json() : {}).then(j => { if (j.botUsername) BOT = j.botUsername; }).catch(() => {});
+const I = { search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>', back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>' };
+const top = (back) => `<div class="top">${back ? `<a class="ib" href="${back}" aria-label="Назад">${I.back}</a>` : ''}<a class="logo" href="#/">AMAI EVENTS<small>DA NANG</small></a><a class="ib" href="#/afisha" aria-label="Поиск">${I.search}</a></div>`;
+const heart = e => { const f = favs().includes(e.id); return `<button class="heart ${f ? 'on' : ''}" data-fav="${e.id}" aria-label="В избранное">${f ? '♥' : '♡'}</button>`; };
+const photoCard = (e, big) => `<div><a class="photo ${big ? '' : 'sm'}" href="#/event/${e.id}"><img src="${img(e)}" alt="" loading="lazy"><div class="tags">${big ? '<span class="tg">♥ Featured</span>' : ''}<span class="tg">${CATS[e.cat]}</span><span class="tg">@${esc(e.org.toLowerCase().replace(/\s/g, ''))}</span></div>${big ? '<span class="edge">HEY</span>' : ''}<span class="cap" style="color:var(--cream);opacity:.9;margin-bottom:8px">${dLabel(e)} · ${e.time}</span><h1>${esc(e.title)}</h1></a>${heart(e)}
+  <div class="meta"><div><i>◎</i><span><small>Место</small><b>${esc(e.place)}</b></span></div><div><i>🏷</i><span><small>Вход</small><b>${money(e.price)}</b></span></div></div></div>`;
+const wrapHeart = h => h.replace('<div><a class="photo', '<div style="position:relative"><a class="photo');
 
-/* ---------- cover art (SVG, no external images) ---------- */
-const ART = {
-  sun: '<circle cx="270" cy="110" r="52" fill="#d8f25a" opacity=".95"/><path d="M0 210 Q60 190 120 210 T240 210 T360 210 T480 210 V300 H0Z" fill="rgba(255,255,255,.22)"/><path d="M0 240 Q60 220 120 240 T240 240 T360 240 T480 240 V300 H0Z" fill="rgba(255,255,255,.18)"/>',
-  mountain: '<circle cx="110" cy="90" r="34" fill="#d8f25a"/><path d="M0 230 L120 120 L210 200 L290 100 L400 230 V300 H0Z" fill="rgba(255,255,255,.2)"/><path d="M0 260 L100 180 L200 250 L320 160 L400 260 V300 H0Z" fill="rgba(0,0,0,.22)"/>',
-  lantern: '<g fill="#d8f25a" opacity=".92"><ellipse cx="90" cy="90" rx="26" ry="34"/><ellipse cx="200" cy="60" rx="22" ry="29" fill="#fff" opacity=".7"/><ellipse cx="300" cy="105" rx="28" ry="36"/></g><g stroke="#f5e6c8" stroke-width="2"><path d="M90 0V56M200 0V31M300 0V69"/></g>',
-  bridge: '<path d="M0 200 Q100 70 200 150 T400 100" fill="none" stroke="#d8f25a" stroke-width="10" stroke-linecap="round"/><path d="M0 232H400" stroke="rgba(255,255,255,.5)" stroke-width="3"/><g stroke="rgba(255,255,255,.35)" stroke-width="2"><path d="M40 232V165M90 232V120M140 232V118M200 232V150M260 232V140M320 232V112"/></g><path d="M0 250 Q60 238 120 250 T240 250 T360 250 T480 250V300H0Z" fill="rgba(0,0,0,.25)"/>',
-  wave: '<circle cx="300" cy="80" r="36" fill="#d8f25a"/><path d="M0 170 Q50 140 100 170 T200 170 T300 170 T400 170V300H0Z" fill="rgba(255,255,255,.25)"/><path d="M0 215 Q50 185 100 215 T200 215 T300 215 T400 215V300H0Z" fill="rgba(255,255,255,.2)"/><path d="M0 255 Q50 225 100 255 T200 255 T300 255 T400 255V300H0Z" fill="rgba(0,0,0,.2)"/>',
-  plate: '<circle cx="270" cy="110" r="70" fill="#f6ecd9" opacity=".95"/><circle cx="270" cy="110" r="50" fill="none" stroke="#c9a24b" stroke-width="3"/><circle cx="270" cy="110" r="30" fill="#d8f25a"/><path d="M170 60V160M160 60V90M180 60V90M375 60V160" stroke="#c9ced6" stroke-width="5" stroke-linecap="round"/>',
-  note: '<g fill="#c9ced6"><circle cx="150" cy="150" r="26"/><circle cx="260" cy="130" r="26"/></g><path d="M175 150V50L285 30V130" fill="none" stroke="#c9ced6" stroke-width="10"/><path d="M175 70L285 50" stroke="#d8f25a" stroke-width="14"/>'
-};
-const cover = (e, h = '') => {
-  const id = 'g' + e.id.replace(/\W/g, '');
-  return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${e.c1}"/><stop offset="1" stop-color="${e.c2}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${id})"/>${ART[e.art]}</svg>${h}`;
-};
+function clock() {
+  const n = new Date(), h = n.getHours() % 12 + n.getMinutes() / 60, m = n.getMinutes();
+  const tick = [...Array(12)].map((_, i) => `<line x1="50" y1="8" x2="50" y2="${i % 3 ? 13 : 17}" transform="rotate(${i * 30} 50 50)" stroke="#efe6d8" stroke-opacity=".5" stroke-width="2"/>`).join('');
+  return `<svg class="clock" viewBox="0 0 100 100">${tick}<line x1="50" y1="50" x2="50" y2="28" stroke="#efe6d8" stroke-width="4" stroke-linecap="round" transform="rotate(${h * 30} 50 50)"/><line x1="50" y1="50" x2="50" y2="16" stroke="#c98a8a" stroke-width="2.5" stroke-linecap="round" transform="rotate(${m * 6} 50 50)"/><circle cx="50" cy="50" r="4" fill="#c98a8a"/></svg>`;
+}
+const countdown = e => { const ms = startOf(e) - new Date(); if (ms <= 0) return 'идёт сейчас'; const h = Math.floor(ms / 36e5), d = Math.floor(h / 24); return d ? `через ${d} д ${h % 24} ч` : `через ${h} ч ${Math.floor(ms / 6e4) % 60} м`; };
 
-/* ---------- components ---------- */
-const card = e => {
-  const f = favs().includes(e.id);
-  return `<a class="card" href="#/event/${e.id}"><div class="cover">${cover(e, `<span class="badge">${dLabel(e)} · ${e.time}</span><div class="ov"><h3>${esc(e.title)}</h3></div>`)}</div>
-  <button class="heart ${f ? 'on' : ''}" data-fav="${e.id}" aria-label="В избранное">${f ? '♥' : '♡'}</button>
-  <div class="meta"><span>${esc(e.place)}</span><span class="pr">${money(e.price)}</span></div></a>`;
-};
-const rose = '<symbol id="rose" viewBox="-34 -34 68 68"><path d="M-6 -22 Q-30 -30 -26 -6 Q-12 -18 -6 -22Z M8 22 Q32 28 26 6 Q14 18 8 22Z" fill="#3f6b3a"/><circle r="26" fill="#9e1030"/><circle r="19" fill="#c01a40"/><path d="M0 0 Q8 -4 6 -10 Q-2 -16 -10 -8 Q-14 4 -2 12 Q14 14 18 0 Q18 -14 4 -20" fill="none" stroke="#5a0618" stroke-width="2.5" stroke-linecap="round"/><path d="M-20 8 Q-14 22 4 22" fill="none" stroke="#e8506f" stroke-width="2" opacity=".6"/></symbol>';
-const heroArt = () => {
-  let sc = ''; for (let i = 0; i < 28; i++) { const a = i / 28 * 6.2832; sc += `<circle cx="${(200 + Math.cos(a) * 150).toFixed(1)}" cy="${(230 + Math.sin(a) * 150).toFixed(1)}" r="13" fill="url(#sv)"/>`; }
-  return `<svg class="art" viewBox="0 0 400 460" role="img" aria-label="Серебряный поднос с телефоном и розами"><defs>
-  <linearGradient id="sv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f9"/><stop offset=".45" stop-color="#9aa3b1"/><stop offset="1" stop-color="#e9edf2"/></linearGradient>
-  <radialGradient id="tr"><stop offset="0" stop-color="#e6eaf0"/><stop offset=".7" stop-color="#b9c0cc"/><stop offset="1" stop-color="#8d96a5"/></radialGradient>
-  <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b1cf5"/><stop offset="1" stop-color="#2a0a8a"/></linearGradient>${rose}</defs>
-  <ellipse cx="200" cy="420" rx="140" ry="14" fill="#000" opacity=".3"/>
-  ${sc}<circle cx="200" cy="230" r="144" fill="url(#tr)"/><circle cx="200" cy="230" r="124" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2"/>
-  <g class="shine"><circle cx="200" cy="230" r="104" fill="none" stroke="#6b7384" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/></g>
-  <g fill="url(#sv)" stroke="#6b7384" stroke-width="1"><g transform="translate(36 150) rotate(-6)"><rect x="-3" y="48" width="6" height="150" rx="3"/><path d="M-14 0V40Q-14 52 0 52Q14 52 14 40V0M-5 0V30M5 0V30" stroke-width="2.5" fill="none" stroke="#c9ced6"/></g>
-  <g transform="translate(364 150) rotate(6)"><rect x="-3" y="60" width="6" height="140" rx="3"/><path d="M-4 0Q16 10 10 58H-4Z"/></g></g>
-  <g class="phone"><g transform="rotate(-8 200 240)"><rect x="140" y="118" width="120" height="246" rx="26" fill="#14090d" stroke="#c9ced6" stroke-width="3"/><rect x="147" y="125" width="106" height="232" rx="20" fill="url(#scr)"/><rect x="180" y="132" width="40" height="9" rx="4.5" fill="#000"/>
-  <rect x="156" y="152" width="88" height="62" rx="12" fill="#d8f25a"/><text x="164" y="176" font-family="Unbounded" font-weight="900" font-size="10" fill="#4a0b1e">ЖИВОЙ</text><text x="164" y="190" font-family="Unbounded" font-weight="900" font-size="10" fill="#4a0b1e">ВЕЧЕР</text><text x="164" y="205" font-size="7" fill="#4a0b1e" font-family="Manrope" font-weight="700">My Khe · 17:30</text>
-  <rect x="156" y="224" width="88" height="22" rx="11" fill="#fff" opacity=".15"/><rect x="156" y="252" width="62" height="22" rx="11" fill="#fff" opacity=".15"/>
-  <rect x="156" y="298" width="88" height="34" rx="17" fill="#d8f25a"/><text x="200" y="319" text-anchor="middle" font-family="Manrope" font-weight="800" font-size="8.5" fill="#4a0b1e">Билеты оплачены!</text></g></g>
-  <use href="#rose" x="-14" y="318" width="120" height="120"/><use href="#rose" x="300" y="-6" width="104" height="104" transform="rotate(30 352 46)"/><use href="#rose" x="312" y="372" width="84" height="84"/></svg>`;
-};
+function week(selected) {
+  const t = today(), mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  const names = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  return `<div class="week">${names.map(n => `<span class="wd">${n}</span>`).join('')}${[...Array(7)].map((_, i) => {
+    const d = new Date(mon); d.setDate(mon.getDate() + i); const n = EV.filter(e => iso(dateOf(e)) === iso(d)).length;
+    const cls = d < t ? 'past' : iso(d) === selected ? 'sel' : ''; return `<div><button class="day ${cls} ${iso(d) === iso(t) ? 'today' : ''}" data-day="${iso(d)}">${d.getDate()}</button><div class="dots">${'<i></i>'.repeat(Math.min(n, 3))}</div></div>`;
+  }).join('')}</div>`;
+}
 
-/* ---------- views ---------- */
 const V = {};
 V.home = () => {
-  const next = [...EV].sort((a, b) => a.day - b.day).slice(0, 6);
-  const mq = Object.values(CATS).concat(Object.values(CATS)).map(c => `✦ ${c} `).join('');
-  return `<section class="hero"><div class="wrap"><div class="hero-t"><span class="corner a">Da Nang · Vietnam</span>
-  <h1><span class="o">Дананг</span><em>живая афиша</em></h1>
-  <p class="lead">Нетворкинг на закате, йога на рассвете, джаз и мастер-классы. Выбирай событие, регистрируйся и получай билет с QR за минуту.</p>
-  <div class="cta"><a class="btn lime" href="#/afisha">Найти событие</a><a class="btn ghost" href="#/organizers">Организаторам</a></div></div>${heroArt()}<span class="corner b">Коллекция «Бордо & золото» · демо</span></div></section>
-  <div class="marq"><div>${mq}${mq}</div></div>
-  <section class="sec"><div class="wrap"><span class="eyebrow">Найдём то, что вам по душе</span><h2>Ближайшие события</h2></div><div class="hscroll">${next.map(card).join('')}</div></section>
-  <section class="wrap"><h2>Категории</h2><div class="cats">${Object.entries(CATS).map(([k, v]) => `<a class="cat" href="#/afisha?cat=${k}">${v}<small>${EV.filter(e => e.cat === k).length} событий →</small></a>`).join('')}</div></section>
-  <section class="sec wrap"><div class="band"><span class="scallop"></span><div><span class="eyebrow">Для организаторов</span><h2>Проводите событие в Дананге?</h2></div><div><p style="margin-bottom:16px">Оставьте заявку — разместим вашу афишу и откроем регистрацию гостей.</p><a class="btn" href="#/organizers">Разместить событие</a></div></div></section>`;
+  const s = sorted(), next = s[0], nT = EV.filter(e => e.cat === 'networking' && e.day <= 7).length, todayN = EV.filter(e => e.day === 0).length;
+  const d = dateOf(next);
+  return `${top()}
+  <div style="padding:2px 6px"><div class="script">Добро пожаловать</div><div class="cap" style="margin-top:6px">Афиша · Дананг · Вьетнам</div></div>
+  <div class="widgets"><a class="circ f" href="#/event/${next.id}"><span class="script">Save the date</span><b>${pad(d.getDate())}.${pad(d.getMonth() + 1)}</b></a>
+  <a class="circ d" href="#/event/${next.id}">${clock()}<span class="cd">${countdown(next)}</span></a>
+  <a class="circ r" href="#/afisha?when=today"><b>${todayN}</b><small>сегодня</small></a></div>
+  <div class="row"><a class="pill grow" href="#/afisha">Смотреть все</a><a class="plus" href="#/organizers" aria-label="Разместить событие">+</a></div>
+  ${wrapHeart(photoCard(next, true))}
+  <div class="box"><div class="ev-h"><img class="ava" src="${img(s[1], 120)}" alt=""><div><b>${esc(s[1].title)}</b><span><span class="up">upcoming</span> · ${dLabel(s[1])} · ${s[1].time}</span></div></div>
+  <a class="plus corner" href="#/register/${s[1].id}" aria-label="Зарегистрироваться">+</a>${week()}</div>
+  <div class="tiles"><a class="tile a" href="#/afisha?cat=networking"><span class="ic">✦</span><span><b>Нетворкинг</b><small>${nT} на этой неделе</small></span></a>
+  <a class="tile b" href="#/afisha?cat=party"><span class="ic">♪</span><span><b>Вечеринки</b><small>места есть</small></span></a>
+  <a class="tile c" href="#/afisha?cat=masterclass"><span class="ic">✂</span><span><b>Мастер-классы</b><small>${EV.filter(e => e.cat === 'masterclass').length} события</small></span></a>
+  <a class="tile e" href="#/afisha?cat=sport"><span class="ic">☀</span><span><b>Йога и спорт</b><small>рассветы у моря</small></span></a></div>
+  <div style="padding:6px 6px 0"><span class="cap">Скоро</span><h2 style="margin-top:4px">Ближайшие события</h2></div>
+  <div class="grid">${s.slice(2, 6).map(e => wrapHeart(photoCard(e))).join('')}</div>`;
 };
 
 V.afisha = q => {
   const cat = q.get('cat') || '', when = q.get('when') || '', date = q.get('date') || '', price = q.get('price') || '', s = (q.get('s') || '').toLowerCase();
-  const wk = d => d.getDay() === 0 || d.getDay() === 6;
-  const list = EV.filter(e => {
-    const d = dateOf(e);
-    if (cat && e.cat !== cat) return false;
-    if (when === 'today' && e.day !== 0) return false;
-    if (when === 'tomorrow' && e.day !== 1) return false;
-    if (when === 'weekend' && !wk(d)) return false;
-    if (when === 'date' && date && iso(d) !== date) return false;
-    if (price === 'free' && e.price) return false;
-    if (price === '250' && e.price > 250000) return false;
-    if (price === '500' && e.price > 500000) return false;
-    if (s && !(e.title + e.place + CATS[e.cat]).toLowerCase().includes(s)) return false;
-    return true;
-  }).sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
-  const w = (v, t) => `<button class="chip ${when === v ? 'on' : ''}" data-q="when=${v}">${t}</button>`;
-  return `<section class="pagehead"><div class="wrap"><span class="eyebrow">Дананг · Вьетнам</span><h1>Афиша</h1></div></section>
-  <div class="wrap"><div class="filters"><label class="field">Поиск<input id="s" type="search" placeholder="Событие или место…" value="${esc(q.get('s') || '')}"></label>
-  <label class="field">Календарь<input id="dt" type="date" value="${esc(date)}"></label>
-  <label class="field">Цена билета<select id="pr"><option value="">Любая</option><option value="free" ${price === 'free' ? 'selected' : ''}>Бесплатно</option><option value="250" ${price === '250' ? 'selected' : ''}>до 250 000 ₫</option><option value="500" ${price === '500' ? 'selected' : ''}>до 500 000 ₫</option></select></label></div>
-  <div class="chips">${w('', 'Все даты')}${w('today', 'Сегодня')}${w('tomorrow', 'Завтра')}${w('weekend', 'Выходные')}</div>
-  <div class="chips"><button class="chip ${cat ? '' : 'on'}" data-q="cat=">Все</button>${Object.entries(CATS).map(([k, v]) => `<button class="chip ${cat === k ? 'on' : ''}" data-q="cat=${k}">${v}</button>`).join('')}</div>
-  <p class="note" style="margin:6px 0 16px">Найдено: ${list.length} · <span class="tag" style="margin:0">Демо-события</span></p>
-  ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<div class="empty">Ничего не нашлось — попробуйте другие фильтры</div>'}</div>`;
+  const list = sorted().filter(e => { const d = dateOf(e), wk = d.getDay() === 0 || d.getDay() === 6;
+    return (!cat || e.cat === cat) && (when !== 'today' || e.day === 0) && (when !== 'tomorrow' || e.day === 1) && (when !== 'weekend' || wk) && (when !== 'date' || !date || iso(d) === date)
+      && (price !== 'free' || !e.price) && (price !== '250' || e.price <= 250000) && (!s || (e.title + e.place + CATS[e.cat]).toLowerCase().includes(s)); });
+  const c = (k, v, t, on) => `<button class="chip ${on ? 'on' : ''}" data-q="${k}=${v}">${t}</button>`;
+  return `${top('#/')}<div class="box head"><span class="script">Save the date</span><h1 style="margin-top:6px">Афиша</h1><div style="margin-top:14px">${week(date)}</div></div>
+  <div class="row"><input id="s" type="search" placeholder="Событие или место…" value="${esc(q.get('s') || '')}"><select id="pr" style="max-width:150px"><option value="">Любая цена</option><option value="free" ${price === 'free' ? 'selected' : ''}>Бесплатно</option><option value="250" ${price === '250' ? 'selected' : ''}>до 250k ₫</option></select></div>
+  <div class="chips">${c('when', '', 'Все даты', !when)}${c('when', 'today', 'Сегодня', when === 'today')}${c('when', 'tomorrow', 'Завтра', when === 'tomorrow')}${c('when', 'weekend', 'Выходные', when === 'weekend')}</div>
+  <div class="chips">${c('cat', '', 'Все', !cat)}${Object.entries(CATS).map(([k, v]) => c('cat', k, v, cat === k)).join('')}</div>
+  <p class="ph" style="padding:0 6px">Найдено: ${list.length} · <span class="tag">Демо-события</span></p>
+  ${list.length ? `<div class="grid">${list.map(e => wrapHeart(photoCard(e))).join('')}</div>` : '<div class="box empty"><div class="script">Пусто…</div><p class="ph">Попробуйте другие фильтры</p></div>'}`;
 };
 
 V.event = id => {
   const e = ev(id); if (!e) return V.nf();
-  const f = favs().includes(e.id), my = tickets().filter(t => t.eventId === e.id).length;
-  return `<div class="ev-hero"><div class="cover">${cover(e, `<span class="badge">${CATS[e.cat]}</span><div class="ov"><h1>${esc(e.title)}</h1></div>`)}</div>
-  <button class="heart ${f ? 'on' : ''}" data-fav="${e.id}">${f ? '♥' : '♡'}</button></div>
-  <div class="wrap ev-body"><div><div class="info"><div><small>Когда</small>${dLabel(e)}, ${e.time}</div><div><small>Цена</small>${money(e.price)}</div><div style="grid-column:1/-1"><small>Где</small>${esc(e.place)}</div></div>
-  <div class="tabs"><button class="on" data-tab="d">Описание</button><button data-tab="p">Программа</button><button data-tab="m">Геолокация</button></div>
-  <div id="tab-d"><p style="font-size:17px">${esc(e.desc)}</p>${e.speakers.length ? `<h3 style="font-size:16px;margin:18px 0 10px">Спикеры и ведущие</h3><div class="pills">${e.speakers.map(s => `<span class="chip on">${esc(s)}</span>`).join('')}</div>` : ''}<p class="note" style="margin-top:14px">Организатор: ${esc(e.org)} · Осталось мест (демо): ${e.seats}</p></div>
-  <ul class="prog" id="tab-p" hidden>${e.program.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
-  <div id="tab-m" hidden><iframe class="mapf" loading="lazy" title="Карта" src="https://www.google.com/maps?q=${encodeURIComponent(e.q)}&output=embed"></iframe><p class="note" style="margin-top:8px">${esc(e.address)}</p></div></div>
-  <aside><div class="sticky-cta"><a class="btn lime block" style="background:var(--violet);color:#fff" href="#/register/${e.id}">Зарегистрироваться · ${money(e.price)}</a>${my ? `<p class="note" style="text-align:center;margin-top:8px">У вас уже ${my} билет(ов) — <a href="#/tickets" style="text-decoration:underline">открыть</a></p>` : ''}</div></aside></div>`;
+  const my = tickets().filter(t => t.eventId === e.id).length;
+  return `${top('#/afisha')}${wrapHeart(photoCard(e, true)).replace(`href="#/event/${e.id}"`, '')}
+  <div class="box"><div class="ev-h"><img class="ava" src="${img(e, 120)}" alt=""><div><b>${esc(e.org)}</b><span><span class="up">upcoming</span> · ${dLabel(e)} · ${e.time}</span></div></div>
+  <a class="plus corner" href="#/register/${e.id}" aria-label="Зарегистрироваться">+</a>${week(iso(dateOf(e)))}</div>
+  <div class="box"><div class="tabs"><button class="on" data-tab="d">Описание</button><button data-tab="p">Программа</button><button data-tab="m">Карта</button></div>
+  <div id="tab-d" class="prose"><p>${esc(e.desc)}</p>${e.speakers.length ? `<div class="chips" style="flex-wrap:wrap">${e.speakers.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>` : ''}<p class="ph">Мест (демо): ${e.seats} · ${esc(e.address)}</p></div>
+  <ul id="tab-p" class="prog" hidden>${e.program.map(p => `<li>${esc(p)}</li>`).join('')}</ul>
+  <div id="tab-m" hidden><iframe class="mapf" loading="lazy" title="Карта" src="https://www.google.com/maps?q=${encodeURIComponent(e.q)}&output=embed"></iframe></div></div>
+  <a class="pill burg block" style="padding:18px" href="#/register/${e.id}">Зарегистрироваться · ${money(e.price)}</a>
+  ${my ? `<p class="ph" style="text-align:center">У вас уже ${my} билет(ов) — <a href="#/tickets" style="text-decoration:underline">открыть</a></p>` : ''}`;
 };
 
+const inp = (ic, name, ph, type = 'text', extra = '') => `<label class="inp"><i>${ic}</i><input name="${name}" type="${type}" placeholder="${ph}" ${extra}></label>`;
 V.register = id => {
   const e = ev(id); if (!e) return V.nf();
-  return `<section class="pagehead"><div class="wrap"><span class="eyebrow">Регистрация</span><h1 style="font-size:clamp(24px,6vw,44px)">${esc(e.title)}</h1><p style="opacity:.8;margin-top:8px">${dLabel(e)}, ${e.time} · ${esc(e.place)}</p></div></section>
-  <div class="wrap sec" style="max-width:640px"><form class="form" id="reg" novalidate>
-  <label class="field">Имя<input name="name" required placeholder="Как к вам обращаться" autocomplete="name"></label>
-  <label class="field">Телефон / WhatsApp<input name="phone" required type="tel" placeholder="+84 …" autocomplete="tel"></label>
-  <label class="field">Telegram<input name="tg" placeholder="@username"></label>
-  <div class="field">Количество мест<div class="seats">${[1,2,3,4,5,6].map(n => `<button type="button" data-seat="${n}" class="${n === 1 ? 'on' : ''}">${n}</button>`).join('')}</div><input type="hidden" name="seats" value="1"></div>
-  <label class="field">Комментарий<textarea name="comment" rows="3" placeholder="Пожелания, вопросы"></textarea></label>
-  <p class="err" id="err"></p>
-  <button class="btn block" type="submit">Получить билет</button>
-  <button class="btn ghost block" type="button" id="sendtg">Отправить заявку в Telegram</button>
-  <p class="note">Демо-режим: билет сохранится в вашем браузере, оплата не проводится. Для реальной заявки организатору используйте кнопку Telegram.</p></form></div>`;
+  return `${top('#/event/' + e.id)}<div class="auth"><img src="${img(e, 1000)}" alt=""><form class="glass" id="reg" novalidate>
+  <div><span class="script">Добро пожаловать</span><h2 style="margin-top:6px">${esc(e.title)}</h2><p class="cap" style="margin-top:6px">${dLabel(e)} · ${e.time} · ${esc(e.place)}</p></div>
+  ${inp('☺', 'name', 'Ваше имя', 'text', 'required autocomplete="name"')}${inp('✆', 'phone', 'Телефон / WhatsApp', 'tel', 'required autocomplete="tel"')}${inp('✈', 'telegram', 'Telegram @username')}
+  <div class="row" style="justify-content:space-between"><span class="ph">Мест</span><div class="seats">${[1,2,3,4,5].map(n => `<button type="button" data-seat="${n}" class="${n === 1 ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+  <label class="inp ta"><i>✎</i><textarea name="comment" rows="2" placeholder="Комментарий"></textarea></label>
+  <p class="err" id="err"></p><button class="pill black block" type="submit" id="go">Получить билет</button>
+  <p class="ph" style="font-size:11px;text-align:center">Нажимая кнопку, вы соглашаетесь передать контакты организатору события.</p></form></div>`;
 };
 
 V.ticket = code => {
-  const t = tickets().find(x => x.code === code); const e = t && ev(t.eventId);
-  if (!t || !e) return V.nf('Билет не найден (он хранится только в браузере, где вы регистрировались).');
-  return `<div class="wrap sec"><div class="success">✓ Билет готов!<small style="font-family:var(--b);font-size:12px;font-weight:600;display:block">демо-билет, оплата не проводилась</small></div>
-  <div class="ticket"><div class="tc"><span class="deco">Afisha · Da Nang</span><h2>${esc(e.title)}</h2></div>
-  <div class="tb"><div>📅 ${dLabel(e)}, ${e.time}</div><div>📍 ${esc(e.place)}</div><div>👤 ${esc(t.name)} · мест: ${t.seats}</div><div>💳 ${t.seats * e.price ? money(t.seats * e.price) : 'Бесплатно'}</div></div>
+  const t = tickets().find(x => x.code === code), e = t && ev(t.eventId);
+  if (!t || !e) return V.nf('Билет не найден в этом браузере');
+  const link = BOT ? `https://t.me/${BOT}?start=${t.code}` : '';
+  return `${top('#/tickets')}<div class="ok"><span style="font-size:26px">✓</span><span><b>Вы зарегистрированы!</b><small>${t.local ? 'Сохранено в браузере (сервер недоступен)' : 'Регистрация сохранена · оплата на месте'}</small></span></div>
+  <div class="ticket"><div class="tc"><span class="script" style="color:var(--rose)">Save the date</span><h2>${esc(e.title)}</h2></div>
+  <div class="tb"><div>🗓 ${dLabel(e)}, ${e.time}</div><div>📍 ${esc(e.place)}</div><div>👤 ${esc(t.name)} · мест: ${t.seats}</div><div>💳 ${e.price ? money(e.price * t.seats) : 'Бесплатно'}</div></div>
   <div class="tq"><div class="qr" id="qr"></div><span class="code">${t.code}</span></div></div>
-  <div class="pills" style="justify-content:center;margin-top:20px"><button class="btn lime" id="ics">Добавить в календарь</button><a class="btn" href="#/tickets">Мои билеты</a><a class="btn ghost" href="#/event/${e.id}">О событии</a></div></div>`;
+  ${link && !t.local ? `<a class="pill burg block" style="padding:18px" href="${link}" target="_blank" rel="noopener">✈ Получать напоминания в Telegram</a>` : ''}
+  <div class="row"><button class="pill grow" id="ics">В календарь</button><a class="pill olive grow" href="#/event/${e.id}">О событии</a></div>`;
 };
 
-V.tickets = () => {
-  const ts = tickets().slice().reverse();
-  return `<section class="pagehead"><div class="wrap"><span class="eyebrow">Только в этом браузере</span><h1>Мои билеты</h1></div></section><div class="wrap sec"><div class="row">${ts.length ? ts.map(t => { const e = ev(t.eventId); return e ? `<a class="mini" href="#/ticket/${t.code}"><div class="th">${cover(e)}</div><div><b>${esc(e.title)}</b><span>${dLabel(e)}, ${e.time} · мест: ${t.seats}</span><br><span class="code" style="font-size:12px">${t.code}</span></div></a>` : ''; }).join('') : '<div class="empty">Пока нет билетов</div><a class="btn" style="justify-self:center" href="#/afisha">Выбрать событие</a>'}</div></div>`;
-};
+V.tickets = () => { const ts = tickets().slice().reverse();
+  return `${top('#/')}<div class="box head"><span class="cap">Только в этом браузере</span><h1 style="margin-top:6px">Мои билеты</h1></div>
+  ${ts.length ? ts.map(t => { const e = ev(t.eventId); return e ? `<a class="mini" href="#/ticket/${t.code}"><img src="${img(e, 160)}" alt=""><div><b>${esc(e.title)}</b><span>${dLabel(e)}, ${e.time} · мест: ${t.seats}</span><br><span class="code" style="font-size:11px">${t.code}</span></div></a>` : ''; }).join('') : '<div class="box empty"><div class="script">Пока пусто</div><p class="ph" style="margin:8px 0 16px">Выберите событие и зарегистрируйтесь</p><a class="pill" href="#/afisha">Смотреть все</a></div>'}`; };
 
-V.favorites = () => {
-  const l = EV.filter(e => favs().includes(e.id));
-  return `<section class="pagehead"><div class="wrap"><span class="eyebrow">Сохранённое</span><h1>Избранное</h1></div></section><div class="wrap sec">${l.length ? `<div class="grid">${l.map(card).join('')}</div>` : '<div class="empty">Нажмите ♡ на карточке события</div>'}</div>`;
-};
+V.favorites = () => { const l = EV.filter(e => favs().includes(e.id));
+  return `${top('#/')}<div class="box head"><span class="cap">Сохранённое</span><h1 style="margin-top:6px">Избранное</h1></div>${l.length ? `<div class="grid">${l.map(e => wrapHeart(photoCard(e))).join('')}</div>` : '<div class="box empty"><div class="script">Нажмите ♡</div><p class="ph">на карточке события</p></div>'}`; };
 
-V.organizers = () => `<section class="pagehead"><div class="wrap"><span class="eyebrow">Для организаторов</span><h1>Разместить событие</h1></div></section>
-<div class="wrap sec" style="max-width:640px"><form class="form" id="org" novalidate>
-<label class="field">Название события<input name="title" required></label>
-<label class="field">Категория<select name="cat">${Object.entries(CATS).map(([k, v]) => `<option>${v}</option>`).join('')}</select></label>
-<label class="field">Дата и время<input name="when" placeholder="например, 20 декабря, 19:00"></label>
-<label class="field">Место в Дананге<input name="place"></label>
-<label class="field">Цена билета (₫)<input name="price" inputmode="numeric" placeholder="0 — бесплатно"></label>
-<label class="field">Описание<textarea name="desc" rows="4"></textarea></label>
-<label class="field">Ваши контакты (Telegram / WhatsApp)<input name="contact" required></label>
-<p class="err" id="err"></p><button class="btn block" type="submit">Отправить заявку в Telegram</button>
-<p class="note">Сайт без сервера: заявка откроется в Telegram как готовое сообщение (черновик также сохранится в браузере).</p></form></div>`;
+V.organizers = () => `${top('#/')}<div class="box head" style="background:var(--burg)"><span class="script">Для организаторов</span><h1 style="margin-top:6px">Разместить событие</h1><p class="ph" style="margin-top:8px;color:var(--cream)">Анонс уйдёт подписчикам Telegram-бота, регистрация — с QR-билетами.</p></div>
+<form class="box" id="org" novalidate style="display:grid;gap:12px">
+${inp('✦', 'title', 'Название события', 'text', 'required')}<label class="inp"><i>☰</i><select name="cat" style="background:transparent;border:0">${Object.values(CATS).map(v => `<option>${v}</option>`).join('')}</select></label>
+${inp('🗓', 'when', 'Дата и время')}${inp("◎", 'place', 'Место в Дананге')}${inp('₫', 'price', 'Цена (0 — бесплатно)', 'text', 'inputmode="numeric"')}
+<label class="inp ta"><i>✎</i><textarea name="desc" rows="3" placeholder="Описание"></textarea></label>${inp('✈', 'contact', 'Ваш Telegram / WhatsApp', 'text', 'required')}
+<p class="err" id="err"></p><button class="pill solid block" type="submit">Отправить заявку в Telegram</button></form>`;
 
-V.about = () => `<section class="pagehead"><div class="wrap"><span class="eyebrow">О проекте</span><h1>Афиша Дананга</h1></div></section><div class="wrap sec"><div class="prose">
-<p>Удобная афиша событий Дананга: нетворкинг, вечеринки, мастер-классы, йога, бизнес, музыка и еда. Выбери событие, зарегистрируйся и получи электронный билет с QR-кодом.</p>
-<p><span class="tag">Демо-события</span> Все мероприятия на сайте — вымышленные примеры. Билеты и избранное хранятся локально в вашем браузере.</p>
-<p>Контакты: <a style="text-decoration:underline" href="https://t.me/${C.TG_HANDLE}">Telegram</a> · ${esc(C.CONTACT_EMAIL)}</p>
-<div class="pills"><a class="btn" href="#/afisha">К афише</a><a class="btn ghost" href="#/organizers">Организаторам</a></div></div></div>`;
+V.about = () => `${top('#/')}<div class="box head"><span class="script">О проекте</span><h1 style="margin-top:6px">AMAI EVENTS</h1></div>
+<div class="box prose"><p>Афиша событий Дананга: нетворкинг, вечеринки, мастер-классы, йога, бизнес, музыка и еда. Регистрация в пару касаний, QR-билет и напоминания в Telegram.</p>
+<p><span class="tag">Демо-события</span> Сейчас на сайте вымышленные примеры событий.</p>
+<p>Контакты: ${esc(C.CONTACT_EMAIL)}${BOT ? ` · бот <a style="text-decoration:underline" href="https://t.me/${BOT}">@${BOT}</a>` : ''}</p>
+<div class="row"><a class="pill grow" href="#/afisha">Афиша</a><a class="pill burg grow" href="#/organizers">Организаторам</a></div></div>`;
 
-V.nf = (m = 'Страница не найдена') => `<div class="wrap sec"><div class="empty">${esc(m)}</div><p style="text-align:center"><a class="btn" href="#/">На главную</a></p></div>`;
+V.nf = (m = 'Страница не найдена') => `${top('#/')}<div class="box empty"><div class="script">Ой…</div><p class="ph" style="margin:8px 0 16px">${esc(m)}</p><a class="pill" href="#/">На главную</a></div>`;
 
-/* ---------- router ---------- */
 function route() {
-  const h = location.hash.slice(1) || '/'; const [path, qs] = h.split('?'); const q = new URLSearchParams(qs || '');
-  const [, r, p] = path.split('/'); const name = r || 'home';
+  const h = location.hash.slice(1) || '/', [path, qs] = h.split('?'), q = new URLSearchParams(qs || ''), [, r, p] = path.split('/'), name = r || 'home';
   const fn = V[name] && name !== 'nf' ? V[name] : V.nf;
   app.innerHTML = fn(name === 'afisha' ? q : p ? decodeURIComponent(p) : q); app.style.animation = 'none'; app.offsetHeight; app.style.animation = '';
-  document.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === name));
-  window.scrollTo(0, 0); after(name, p, q);
+  $$('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === name)); window.scrollTo(0, 0); after(name, p);
 }
-function after(name, p, q) {
-  if (name === 'ticket') {
-    const t = tickets().find(x => x.code === p), e = t && ev(t.eventId);
-    if (t && e && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(`AFISHA-DEMO|${t.code}|${e.id}|${t.name}|${t.seats}`); qr.make(); $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
-    $('#ics')?.addEventListener('click', () => ics(e, t));
-  }
-  if (name === 'event') document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-    ['d', 'p', 'm'].forEach(k => $('#tab-' + k).hidden = k !== b.dataset.tab);
-  });
-  if (name === 'afisha') {
-    const go = (k, v) => { const n = new URLSearchParams(location.hash.split('?')[1] || ''); v ? n.set(k, v) : n.delete(k); if (k === 'date') v ? n.set('when', 'date') : n.delete('when'); if (k === 'when') n.delete('date'); location.hash = '#/afisha?' + n; };
-    document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.q.split('='); go(k, v); });
-    $('#dt').onchange = e => go('date', e.target.value); $('#pr').onchange = e => go('price', e.target.value);
-    $('#s').onchange = e => go('s', e.target.value);
-  }
-  if (name === 'register') {
-    const f = $('#reg'), e = ev(p);
-    f.querySelectorAll('[data-seat]').forEach(b => b.onclick = () => { f.seats.value = b.dataset.seat; f.querySelectorAll('[data-seat]').forEach(x => x.classList.toggle('on', x === b)); });
-    const data = () => Object.fromEntries(new FormData(f));
-    const ok = d => { if (!d.name.trim() || d.phone.replace(/\D/g, '').length < 6) { $('#err').textContent = 'Укажите имя и телефон / WhatsApp'; return false; } return true; };
-    f.onsubmit = x => { x.preventDefault(); const d = data(); if (!ok(d)) return;
-      const t = { code: 'DN-' + Math.random().toString(36).slice(2, 8).toUpperCase(), eventId: e.id, name: d.name.trim(), phone: d.phone, tg: d.tg, seats: +d.seats, comment: d.comment, ts: Date.now() };
-      save('tickets', [...tickets(), t]); location.hash = '#/ticket/' + t.code; };
-    $('#sendtg').onclick = () => { const d = data(); if (!ok(d)) return; window.open(tg(`Регистрация: ${e.title} (${dLabel(e)}, ${e.time})\nИмя: ${d.name}\nТелефон: ${d.phone}\nTelegram: ${d.tg}\nМест: ${d.seats}\n${d.comment}`), '_blank'); };
-  }
+const goQ = (k, v) => { const n = new URLSearchParams(location.hash.startsWith('#/afisha') ? location.hash.split('?')[1] || '' : ''); v ? n.set(k, v) : n.delete(k); if (k === 'date') v ? n.set('when', 'date') : n.delete('when'); if (k === 'when') n.delete('date'); location.hash = '#/afisha?' + n; };
+function after(name, p) {
+  $$('[data-day]').forEach(b => b.onclick = () => goQ('date', b.dataset.day));
+  if (name === 'afisha') { $$('[data-q]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.q.split('='); goQ(k, v); }); $('#pr').onchange = e => goQ('price', e.target.value); $('#s').onchange = e => goQ('s', e.target.value); }
+  if (name === 'event') $$('.tabs button').forEach(b => b.onclick = () => { $$('.tabs button').forEach(x => x.classList.toggle('on', x === b)); ['d', 'p', 'm'].forEach(k => $('#tab-' + k).hidden = k !== b.dataset.tab); });
+  if (name === 'ticket') { const t = tickets().find(x => x.code === p), e = t && ev(t.eventId);
+    if (t && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(`AMAI|${t.code}|${t.eventId}`); qr.make(); $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+    $('#ics')?.addEventListener('click', () => ics(e, t)); }
+  if (name === 'register') { const f = $('#reg'), e = ev(p);
+    $$('[data-seat]', f).forEach(b => b.onclick = () => { $$('[data-seat]', f).forEach(x => x.classList.toggle('on', x === b)); f.dataset.seats = b.dataset.seat; });
+    f.onsubmit = async x => { x.preventDefault(); const d = Object.fromEntries(new FormData(f)); d.seats = +(f.dataset.seats || 1); d.eventId = e.id;
+      if (!d.name.trim() || d.phone.replace(/\D/g, '').length < 6) { $('#err').textContent = 'Укажите имя и телефон / WhatsApp'; return; }
+      $('#go').disabled = true; $('#go').textContent = 'Отправляем…'; let code, local = false;
+      try { const r = await fetch('api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); code = j.code; }
+      catch (err) { if (err.message && !/STORE|JSON|fetch|Unexpected/i.test(err.message)) { $('#err').textContent = err.message; $('#go').disabled = false; $('#go').textContent = 'Получить билет'; return; }
+        code = 'LOC-' + Math.random().toString(36).slice(2, 8).toUpperCase(); local = true; }
+      save('tickets', [...tickets(), { code, eventId: e.id, name: d.name.trim(), seats: d.seats, local, ts: Date.now() }]); location.hash = '#/ticket/' + code; }; }
   if (name === 'organizers') $('#org').onsubmit = x => { x.preventDefault(); const d = Object.fromEntries(new FormData(x.target));
     if (!d.title.trim() || !d.contact.trim()) { $('#err').textContent = 'Укажите название и контакты'; return; }
     save('orgDrafts', [...ls('orgDrafts', []), { ...d, ts: Date.now() }]);
-    window.open(tg(`Заявка на размещение события\nНазвание: ${d.title}\nКатегория: ${d.cat}\nКогда: ${d.when}\nМесто: ${d.place}\nЦена: ${d.price}\nОписание: ${d.desc}\nКонтакты: ${d.contact}`), '_blank'); toast('Черновик сохранён'); };
+    const to = C.TG_HANDLE && !/YOUR_/.test(C.TG_HANDLE) ? C.TG_HANDLE : BOT; window.open(`https://t.me/${to}?text=${encodeURIComponent(`Заявка на размещение события\nНазвание: ${d.title}\nКатегория: ${d.cat}\nКогда: ${d.when}\nМесто: ${d.place}\nЦена: ${d.price}\nОписание: ${d.desc}\nКонтакты: ${d.contact}`)}`, '_blank'); toast('Черновик сохранён'); };
 }
 function ics(e, t) {
-  const d = dateOf(e), [h, m] = e.time.split(':').map(Number); d.setHours(h, m);
-  const f = x => `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
-  const end = new Date(d.getTime() + e.dur * 3600e3);
-  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Afisha Danang//RU', 'BEGIN:VEVENT', `UID:${t.code}@afisha-danang`, `DTSTAMP:${f(new Date())}`, `DTSTART;TZID=Asia/Ho_Chi_Minh:${f(d)}`, `DTEND;TZID=Asia/Ho_Chi_Minh:${f(end)}`, `SUMMARY:${e.title}`, `LOCATION:${e.place}\\, ${e.address}`, `DESCRIPTION:Билет ${t.code} (демо)`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const d = startOf(e), end = new Date(d.getTime() + e.dur * 36e5), f = x => `${x.getFullYear()}${pad(x.getMonth() + 1)}${pad(x.getDate())}T${pad(x.getHours())}${pad(x.getMinutes())}00`;
+  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AMAI EVENTS//RU', 'BEGIN:VEVENT', `UID:${t.code}@event.amaimedia.com`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(d)}`, `DTEND:${f(end)}`, `SUMMARY:${e.title}`, `LOCATION:${e.place}\\, ${e.address}`, `DESCRIPTION:Билет ${t.code}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = `${e.id}.ics`; a.click();
 }
-document.addEventListener('click', ev_ => {
-  const b = ev_.target.closest('[data-fav]'); if (!b) return; ev_.preventDefault(); ev_.stopPropagation();
-  let l = favs(); const id = b.dataset.fav; l = l.includes(id) ? l.filter(x => x !== id) : [...l, id]; save('fav', l);
-  document.querySelectorAll(`[data-fav="${id}"]`).forEach(x => { const on = l.includes(id); x.classList.toggle('on', on); x.textContent = on ? '♥' : '♡'; });
-  if (location.hash.startsWith('#/favorites')) route();
-}, true);
+document.addEventListener('click', x => { const b = x.target.closest('[data-fav]'); if (!b) return; x.preventDefault(); x.stopPropagation();
+  const id = b.dataset.fav; let l = favs(); l = l.includes(id) ? l.filter(y => y !== id) : [...l, id]; save('fav', l);
+  $$(`[data-fav="${id}"]`).forEach(y => { const on = l.includes(id); y.classList.toggle('on', on); y.textContent = on ? '♥' : '♡'; });
+  if (location.hash.startsWith('#/favorites')) route(); }, true);
 window.addEventListener('hashchange', route); route();
 })();
